@@ -3,360 +3,747 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>대림대학교 3D 캠퍼스 탐험</title>
+  <title>쇼이치(Shoichi) 비약·단검 콤보 시뮬레이터</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0d1117;
+      --panel: #161b22;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #f85149;
+      --gold: #e3b341;
+      --cyan: #58a6ff;
+      --green: #3fb950;
+    }
+    * { box-sizing: border-box; user-select: none; }
     body {
-      overflow: hidden;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: #0f172a;
-      color: #f8fafc;
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 16px;
     }
-    #hud {
-      position: fixed;
-      top: 16px;
-      left: 16px;
-      z-index: 10;
-      background: rgba(15, 23, 42, 0.82);
-      backdrop-filter: blur(8px);
-      border: 1px solid rgba(148, 163, 184, 0.25);
-      border-radius: 12px;
-      padding: 14px 18px;
-      max-width: 340px;
+    header {
+      width: 100%;
+      max-width: 1120px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 12px;
     }
-    #hud h1 {
-      font-size: 16px;
-      margin-bottom: 6px;
-      color: #38bdf8;
+    h1 { font-size: 1.25rem; margin: 0; }
+    .sub { color: var(--muted); font-size: 0.85rem; }
+    .layout {
+      width: 100%;
+      max-width: 1120px;
+      display: grid;
+      grid-template-columns: 1fr 290px;
+      gap: 14px;
     }
-    #hud p {
-      font-size: 12px;
-      line-height: 1.5;
-      color: #cbd5e1;
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
     }
-    #score-bar {
-      margin-top: 10px;
-      font-size: 13px;
-      font-weight: 600;
-      color: #4ade80;
+    .arena-wrap {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
     }
-    #info-modal {
-      position: fixed;
-      bottom: 24px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 20;
-      width: min(92vw, 480px);
-      background: rgba(15, 23, 42, 0.92);
-      border: 1px solid #38bdf8;
-      border-radius: 14px;
-      padding: 16px 20px;
-      display: none;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    canvas {
+      width: 100%;
+      height: auto;
+      aspect-ratio: 16 / 10;
+      background: #10161f;
+      border-radius: 8px;
+      border: 1px solid #21262d;
+      cursor: crosshair;
+      display: block;
     }
-    #info-modal h2 {
-      font-size: 17px;
-      color: #7dd3fc;
-      margin-bottom: 6px;
+    .hud-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 6px 8px;
+      background: #0d1117;
+      border-radius: 8px;
+      border: 1px solid #21262d;
     }
-    #info-modal p {
-      font-size: 13px;
-      line-height: 1.55;
-      color: #e2e8f0;
+    .skills { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .skill-key {
+      min-width: 68px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #161b22;
+      font-size: 0.8rem;
+      text-align: center;
     }
-    #prompt-badge {
-      position: fixed;
-      bottom: 28px;
-      right: 24px;
-      z-index: 15;
-      background: #0284c7;
-      color: #fff;
-      padding: 10px 14px;
-      border-radius: 999px;
-      font-size: 13px;
-      font-weight: 600;
-      display: none;
+    .skill-key.ready { border-color: var(--cyan); color: var(--text); }
+    .skill-key.empowered { border-color: var(--gold); box-shadow: 0 0 8px rgba(227,179,65,0.35); color: var(--gold); }
+    .skill-key.cd { opacity: 0.55; color: var(--muted); }
+    .side {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
     }
-    #crosshair {
-      position: fixed;
-      top: 50%;
-      left: 50%;
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: rgba(255, 255, 255, 0.75);
-      transform: translate(-50%, -50%);
-      pointer-events: none;
-      z-index: 5;
+    .card {
+      background: #0d1117;
+      border: 1px solid #21262d;
+      border-radius: 8px;
+      padding: 10px;
     }
+    .card h2 { font-size: 0.9rem; margin: 0 0 8px 0; color: var(--cyan); }
+    .stat-row { display: flex; justify-content: space-between; font-size: 0.85rem; margin: 4px 0; }
+    button.btn {
+      background: #21262d;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+    button.btn:hover { border-color: var(--cyan); }
+    button.btn.active { background: #1f3a52; border-color: var(--cyan); color: #fff; }
+    .btn-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .log {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.76rem;
+      max-height: 150px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      color: var(--muted);
+    }
+    .log .hit { color: var(--green); }
+    .log .reset { color: var(--gold); }
+    ul.tips { margin: 0; padding-left: 16px; font-size: 0.8rem; color: var(--muted); line-height: 1.45; }
   </style>
 </head>
 <body>
-  <div id="hud">
-    <h1>대림대학교 3D 탐험 (안양)</h1>
-    <p>
-      화면 클릭: 시점 조작 시작<br />
-      W A S D / 방향키: 이동 | Space: 점프<br />
-      E: 근처 건물 조사 및 탐험 기록
-    </p>
-    <div id="score-bar">탐험한 건물: <span id="visited-count">0</span> / <span id="total-count">0</span></div>
+  <header>
+    <div>
+      <h1>쇼이치 비약·단검 연습 시뮬레이터</h1>
+      <div class="sub">우클릭 이동 · Q 표리(강화Q) · W 비약(단검 회수 시 쿨초) · E 협상 · R 무자비 · A/좌클릭 평타 · Space 리셋</div>
+    </div>
+    <div class="btn-row">
+      <button id="toggleNoCd" class="btn active">W 무한초기화 연습: ON</button>
+      <button id="resetArena" class="btn">허수아비/필드 초기화 (Space)</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <div class="arena-wrap">
+      <canvas id="game" width="960" height="600"></canvas>
+      <div class="hud-bar">
+        <div class="skills" id="skillHud"></div>
+        <div style="font-size:0.85rem;">
+          패시브 스택: <strong id="stackCount" style="color:var(--gold)">0 / 5</strong>
+        </div>
+      </div>
+    </div>
+
+    <aside class="side">
+      <div class="card">
+        <h2>연습 지표</h2>
+        <div class="stat-row"><span>누적 피해량</span><strong id="totalDmg">0</strong></div>
+        <div class="stat-row"><span>단검 회수 횟수</span><strong id="daggerPickups">0</strong></div>
+        <div class="stat-row"><span>비약(W) 리셋 횟수</span><strong id="wResets">0</strong></div>
+        <div class="stat-row"><span>필드 단검 수</span><strong id="activeDaggers">0</strong></div>
+      </div>
+
+      <div class="card">
+        <h2>추천 연습 콤보</h2>
+        <ul class="tips">
+          <li><strong>기초 단검 타기:</strong> Q 적중 → Q2(단검 생성) → 단검/대상 방향 W 회수</li>
+          <li><strong>협상 연계:</strong> E 적중 후 생성 단검 방향으로 W → Q → W</li>
+          <li><strong>5스택 터뜨리기:</strong> 스킬 5회 적중 → 평타로 단검 생성 → W 회수</li>
+          <li><strong>궁극기 단검:</strong> R 시전 후 사방 단검 위치로 W 연쇄 회수</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h2>액션 로그</h2>
+        <div class="log" id="actionLog"></div>
+      </div>
+    </aside>
   </div>
 
-  <div id="crosshair"></div>
-  <div id="prompt-badge">[E] 건물 정보 보기</div>
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
 
-  <div id="info-modal">
-    <h2 id="modal-title"></h2>
-    <p id="modal-desc"></p>
-  </div>
+    const state = {
+      mouse: { x: 620, y: 300 },
+      player: {
+        x: 340, y: 300, radius: 16, speed: 290,
+        moveTarget: null,
+        passiveStacks: 0,
+        qEmpowered: false,
+        qEmpoweredTimer: 0,
+        cooldowns: { Q: 0, W: 0, E: 0, R: 0, AA: 0 },
+        dash: null
+      },
+      dummy: {
+        x: 620, y: 300, radius: 22, hp: 2000, maxHp: 2000,
+        slowTimer: 0, snareTimer: 0, hitFlash: 0
+      },
+      daggers: [],     // { x, y, life, maxLife, source }
+      projectiles: [], // { x, y, vx, vy, radius, life, dmg, kind, hitDummy }
+      slashes: [],     // 시각 이펙트
+      floatingTexts: [],
+      infiniteWReset: true,
+      stats: { dmg: 0, pickups: 0, wResets: 0 },
+      logs: []
+    };
 
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
-        "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+    const BASE_CD = { Q: 3.2, W: 7.5, E: 6.5, R: 18.0, AA: 0.55 };
+
+    function addLog(text, cls = "") {
+      state.logs.unshift({ text, cls });
+      if (state.logs.length > 30) state.logs.pop();
+      const el = document.getElementById("actionLog");
+      el.innerHTML = state.logs.map(l => `<div class="${l.cls}">${l.text}</div>`).join("");
+    }
+
+    function spawnFloatingText(x, y, text, color = "#e6edf3") {
+      state.floatingTexts.push({ x, y, text, color, life: 0.85, maxLife: 0.85 });
+    }
+
+    function resetField() {
+      state.player.x = 340;
+      state.player.y = 300;
+      state.player.moveTarget = null;
+      state.player.passiveStacks = 0;
+      state.player.qEmpowered = false;
+      state.player.qEmpoweredTimer = 0;
+      state.player.cooldowns = { Q: 0, W: 0, E: 0, R: 0, AA: 0 };
+      state.player.dash = null;
+      state.dummy.x = 620;
+      state.dummy.y = 300;
+      state.dummy.hp = state.dummy.maxHp;
+      state.dummy.slowTimer = 0;
+      state.dummy.snareTimer = 0;
+      state.daggers = [];
+      state.projectiles = [];
+      state.slashes = [];
+      state.floatingTexts = [];
+      state.stats = { dmg: 0, pickups: 0, wResets: 0 };
+      addLog("필드 및 허수아비 초기화", "reset");
+    }
+
+    function spawnDagger(x, y, source = "단검", life = 6.5) {
+      const clampedX = Math.max(28, Math.min(canvas.width - 28, x));
+      const clampedY = Math.max(28, Math.min(canvas.height - 28, y));
+      state.daggers.push({ x: clampedX, y: clampedY, life, maxLife: life, source });
+    }
+
+    function addPassiveStack(fromBasicAttack = false) {
+      const p = state.player;
+      if (fromBasicAttack) {
+        if (p.passiveStacks >= 5) {
+          p.passiveStacks = 0;
+          const angle = Math.atan2(state.dummy.y - p.y, state.dummy.x - p.x);
+          spawnDagger(state.dummy.x + Math.cos(angle) * 55, state.dummy.y + Math.sin(angle) * 55, "패시브 5스택");
+          addLog("패시브 5스택 발동! 대상 뒤 단검 생성", "reset");
+        }
+        return;
+      }
+      if (p.passiveStacks < 5) {
+        p.passiveStacks += 1;
+        if (p.passiveStacks === 5) {
+          addLog("패시브 5스택 달성 — 평타 시 단검 생성!", "reset");
+        }
       }
     }
-  </script>
 
-  <script type="module">
-    import * as THREE from "three";
-    import { PointerLockControls } from "three/addons/controls/PointerLockControls.js";
+    function dealDamageToDummy(amount, label = "") {
+      const d = state.dummy;
+      const finalDmg = Math.round(amount);
+      d.hp = Math.max(0, d.hp - finalDmg);
+      if (d.hp === 0) d.hp = d.maxHp;
+      d.hitFlash = 0.14;
+      state.stats.dmg += finalDmg;
+      spawnFloatingText(d.x + (Math.random() * 24 - 12), d.y - 28, `${finalDmg}`, "#ff7b72");
+      if (label) addLog(`${label} → ${finalDmg} 피해`, "hit");
+    }
 
-    // 1. 씬, 카메라, 렌더러 설정
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x87ceeb);
-    scene.fog = new THREE.Fog(0x87ceeb, 45, 140);
-
-    const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 250);
-    camera.position.set(0, 2.2, 28);
-
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.shadowMap.enabled = true;
-    document.body.appendChild(renderer.domElement);
-
-    // 2. 조명 설정
-    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x475569, 1.1);
-    hemiLight.position.set(0, 50, 0);
-    scene.add(hemiLight);
-
-    const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.4);
-    dirLight.position.set(25, 45, 20);
-    dirLight.castShadow = true;
-    dirLight.shadow.mapSize.set(1024, 1024);
-    scene.add(dirLight);
-
-    // 3. 캠퍼스 지면 및 중앙 광장/도로
-    const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(160, 160),
-      new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.9 })
-    );
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
-    scene.add(ground);
-
-    const plaza = new THREE.Mesh(
-      new THREE.BoxGeometry(26, 0.2, 46),
-      new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.7 })
-    );
-    plaza.position.set(0, 0.1, 4);
-    plaza.receiveShadow = true;
-    scene.add(plaza);
-
-    // 4. 캠퍼스 건물 데이터 (실제 캠퍼스 배치에 맞게 좌표·이름 수정 가능)
-    const buildingsData = [
-      {
-        id: "main-hall",
-        name: "본관 / 정문 랜드마크",
-        desc: "안양 대림대학교 캠퍼스 탐험의 시작점입니다. 학교 안내와 주요 행정 공간 콘셉트로 구성했습니다.",
-        x: 0, z: 18, w: 14, h: 9, d: 6, color: 0x1d4ed8
-      },
-      {
-        id: "eng-hall",
-        name: "공학관 (AI·소프트웨어·기계·자동차)",
-        desc: "실습 장비, 코딩 스튜디오, 자동차·기계 테스트 존 등 공학 계열 콘셉트 구역입니다.",
-        x: -18, z: 4, w: 10, h: 12, d: 12, color: 0x0284c7
-      },
-      {
-        id: "library",
-        name: "학술정보관 / 도서관",
-        desc: "조용한 열람실과 스터디 라운지 분위기를 살린 캠퍼스 지식 허브입니다.",
-        x: 18, z: 4, w: 11, h: 10, d: 11, color: 0x0d9488
-      },
-      {
-        id: "student-hall",
-        name: "학생회관 & 푸드코트",
-        desc: "동아리 활동, 휴식, 식사 공간이 모인 캠퍼스 커뮤니티 구역입니다.",
-        x: -16, z: -14, w: 12, h: 7, d: 9, color: 0xd97706
-      },
-      {
-        id: "gym-hall",
-        name: "체육관 & 다목적 홀",
-        desc: "농구·배드민턴 코트와 학내 행사 공간으로 활용할 수 있는 대형 홀입니다.",
-        x: 16, z: -14, w: 13, h: 8, d: 12, color: 0x4f46e5
+    function tryPickupDaggers(radius = 36) {
+      const p = state.player;
+      let pickedAny = false;
+      for (let i = state.daggers.length - 1; i >= 0; i--) {
+        const dg = state.daggers[i];
+        const dist = Math.hypot(p.x - dg.x, p.y - dg.y);
+        if (dist <= p.radius + 14 + (radius - 36)) {
+          state.daggers.splice(i, 1);
+          pickedAny = true;
+          state.stats.pickups += 1;
+          // 단검 회수 시 원거리 투척 판정
+          const angle = Math.atan2(state.dummy.y - dg.y, state.dummy.x - dg.x);
+          state.projectiles.push({
+            x: dg.x, y: dg.y,
+            vx: Math.cos(angle) * 680,
+            vy: Math.sin(angle) * 680,
+            radius: 7, life: 0.45, dmg: 75, kind: "daggerThrow", hitDummy: false
+          });
+          addLog(`단검 회수 (${dg.source})`, "hit");
+        }
       }
-    ];
+      if (pickedAny || state.infiniteWReset) {
+        if (pickedAny) {
+          p.cooldowns.W = 0;
+          state.stats.wResets += 1;
+          spawnFloatingText(p.x, p.y - 34, "W 초기화!", "#58a6ff");
+        }
+      }
+    }
 
-    const interactables = [];
-    const visitedIds = new Set();
-    document.getElementById("total-count").textContent = String(buildingsData.length);
-
-    buildingsData.forEach((b) => {
-      const mesh = new THREE.Mesh(
-        new THREE.BoxGeometry(b.w, b.h, b.d),
-        new THREE.MeshStandardMaterial({ color: b.color, roughness: 0.5 })
-      );
-      mesh.position.set(b.x, b.h / 2, b.z);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      scene.add(mesh);
-
-      // 건물 앞 상호작용 마커(빛나는 기둥/링)
-      const marker = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.6, 0.6, 0.25, 20),
-        new THREE.MeshBasicMaterial({ color: 0xfacc15 })
-      );
-      const markerZ = b.z > 0 ? b.z - b.d / 2 - 2.2 : b.z + b.d / 2 + 2.2;
-      marker.position.set(b.x, 0.2, markerZ);
-      scene.add(marker);
-
-      interactables.push({
-        ...b,
-        markerPos: new THREE.Vector3(b.x, 2.2, markerZ)
+    function useBasicAttack() {
+      const p = state.player;
+      if (p.cooldowns.AA > 0) return;
+      p.cooldowns.AA = BASE_CD.AA;
+      const angle = Math.atan2(state.mouse.y - p.y, state.mouse.x - p.x);
+      const reach = 95;
+      state.slashes.push({
+        x: p.x + Math.cos(angle) * 32,
+        y: p.y + Math.sin(angle) * 32,
+        angle, radius: 34, life: 0.14, maxLife: 0.14, color: "#e6edf3"
       });
-    });
-
-    // 캠퍼스 나무 장식
-    const trunkGeo = new THREE.CylinderGeometry(0.25, 0.35, 2.2, 8);
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x78350f });
-    const crownGeo = new THREE.ConeGeometry(1.6, 4.2, 8);
-    const crownMat = new THREE.MeshStandardMaterial({ color: 0x15803d });
-
-    for (let i = 0; i < 28; i++) {
-      const angle = (i / 28) * Math.PI * 2;
-      const radius = 34 + (i % 3) * 7;
-      const tx = Math.cos(angle) * radius;
-      const tz = Math.sin(angle) * radius;
-
-      const tree = new THREE.Group();
-      const trunk = new THREE.Mesh(trunkGeo, trunkMat);
-      trunk.position.y = 1.1;
-      const crown = new THREE.Mesh(crownGeo, crownMat);
-      crown.position.y = 4.2;
-      tree.add(trunk, crown);
-      tree.position.set(tx, 0, tz);
-      scene.add(tree);
+      const distToDummy = Math.hypot(
+        state.dummy.x - (p.x + Math.cos(angle) * 42),
+        state.dummy.y - (p.y + Math.sin(angle) * 42)
+      );
+      if (distToDummy <= state.dummy.radius + reach * 0.55) {
+        const bonus = p.passiveStacks === 5 ? 140 : 65;
+        dealDamageToDummy(bonus, p.passiveStacks === 5 ? "강화 평타(5스택)" : "기본 공격");
+        addPassiveStack(true);
+      }
+      tryPickupDaggers(24);
     }
 
-    // 5. 1인칭 이동 및 점프
-    const controls = new PointerLockControls(camera, document.body);
-    renderer.domElement.addEventListener("click", () => {
-      if (!controls.isLocked) controls.lock();
-    });
+    function useQ() {
+      const p = state.player;
+      if (p.cooldowns.Q > 0) return;
+      const angle = Math.atan2(state.mouse.y - p.y, state.mouse.x - p.x);
+      const empowered = p.qEmpowered;
+      p.cooldowns.Q = empowered ? BASE_CD.Q * 0.85 : BASE_CD.Q;
+      p.qEmpowered = false;
+      p.qEmpoweredTimer = 0;
 
-    const keys = {};
-    let velY = 0;
-    let canJump = true;
+      const range = empowered ? 150 : 115;
+      const cx = p.x + Math.cos(angle) * (range * 0.55);
+      const cy = p.y + Math.sin(angle) * (range * 0.55);
 
-    window.addEventListener("keydown", (e) => {
-      keys[e.code] = true;
-      if (e.code === "Space" && canJump) {
-        velY = 7.5;
-        canJump = false;
+      state.slashes.push({
+        x: cx, y: cy, angle,
+        radius: empowered ? 54 : 38,
+        life: 0.18, maxLife: 0.18,
+        color: empowered ? "#e3b341" : "#58a6ff"
+      });
+
+      const hit = Math.hypot(state.dummy.x - cx, state.dummy.y - cy) <= state.dummy.radius + (empowered ? 56 : 42);
+      if (hit) {
+        dealDamageToDummy(empowered ? 165 : 110, empowered ? "강화 표리(Q2)" : "표리(Q)");
+        addPassiveStack(false);
+        if (!empowered) {
+          p.qEmpowered = true;
+          p.qEmpoweredTimer = 6.0;
+          addLog("Q 적중 → 강화 표리(Q2) 장전", "reset");
+        } else {
+          spawnDagger(p.x + Math.cos(angle) * 125, p.y + Math.sin(angle) * 125, "강화 Q");
+        }
+      } else if (empowered) {
+        spawnDagger(p.x + Math.cos(angle) * 125, p.y + Math.sin(angle) * 125, "강화 Q");
       }
-      if (e.code === "KeyE") {
-        tryInteract();
-      }
-    });
-    window.addEventListener("keyup", (e) => {
-      keys[e.code] = false;
-    });
-
-    const promptBadge = document.getElementById("prompt-badge");
-    const infoModal = document.getElementById("info-modal");
-    const modalTitle = document.getElementById("modal-title");
-    const modalDesc = document.getElementById("modal-desc");
-    let nearestBuilding = null;
-
-    function tryInteract() {
-      if (!nearestBuilding) return;
-      modalTitle.textContent = nearestBuilding.name;
-      modalDesc.textContent = nearestBuilding.desc;
-      infoModal.style.display = "block";
-
-      if (!visitedIds.has(nearestBuilding.id)) {
-        visitedIds.add(nearestBuilding.id);
-        document.getElementById("visited-count").textContent = String(visitedIds.size);
-      }
+      tryPickupDaggers(26);
     }
 
-    const clock = new THREE.Clock();
+    function useW() {
+      const p = state.player;
+      if (p.cooldowns.W > 0 || p.dash) return;
+      p.cooldowns.W = BASE_CD.W;
+      p.moveTarget = null;
 
-    function animate() {
-      requestAnimationFrame(animate);
-      const dt = Math.min(clock.getDelta(), 0.05);
-
-      const moveSpeed = 10;
-      const forward = new THREE.Vector3();
-      camera.getWorldDirection(forward);
-      forward.y = 0;
-      forward.normalize();
-
-      const right = new THREE.Vector3().crossVectors(forward, camera.up).normalize();
-      const move = new THREE.Vector3();
-
-      if (keys["KeyW"] || keys["ArrowUp"]) move.add(forward);
-      if (keys["KeyS"] || keys["ArrowDown"]) move.sub(forward);
-      if (keys["KeyD"] || keys["ArrowRight"]) move.add(right);
-      if (keys["KeyA"] || keys["ArrowLeft"]) move.sub(right);
-
-      if (move.lengthSq() > 0) {
-        move.normalize().multiplyScalar(moveSpeed * dt);
-        camera.position.add(move);
+      // 마우스 근처에 단검이 있으면 단검 방향으로, 없으면 마우스 방향으로 돌진
+      let targetX = state.mouse.x;
+      let targetY = state.mouse.y;
+      let nearestDagger = null;
+      let bestDist = 85;
+      for (const dg of state.daggers) {
+        const d = Math.hypot(dg.x - state.mouse.x, dg.y - state.mouse.y);
+        if (d < bestDist) {
+          bestDist = d;
+          nearestDagger = dg;
+        }
+      }
+      if (nearestDagger) {
+        targetX = nearestDagger.x;
+        targetY = nearestDagger.y;
       }
 
-      // 중력 및 바닥 충돌
-      velY -= 20 * dt;
-      camera.position.y += velY * dt;
-      if (camera.position.y <= 2.2) {
-        camera.position.y = 2.2;
-        velY = 0;
-        canJump = true;
+      const dx = targetX - p.x;
+      const dy = targetY - p.y;
+      const dist = Math.min(250, Math.max(60, Math.hypot(dx, dy)));
+      const angle = Math.atan2(dy, dx);
+
+      p.dash = {
+        startX: p.x, startY: p.y,
+        endX: Math.max(24, Math.min(canvas.width - 24, p.x + Math.cos(angle) * dist)),
+        endY: Math.max(24, Math.min(canvas.height - 24, p.y + Math.sin(angle) * dist)),
+        elapsed: 0,
+        duration: 0.14,
+        hitDummy: false
+      };
+      addLog("비약(W) 돌진", "");
+    }
+
+    function useE() {
+      const p = state.player;
+      if (p.cooldowns.E > 0) return;
+      p.cooldowns.E = BASE_CD.E;
+      const angle = Math.atan2(state.mouse.y - p.y, state.mouse.x - p.x);
+
+      // 뒤로 살짝 물러나며 전방 단검 투척
+      p.x = Math.max(24, Math.min(canvas.width - 24, p.x - Math.cos(angle) * 55));
+      p.y = Math.max(24, Math.min(canvas.height - 24, p.y - Math.sin(angle) * 55));
+
+      state.projectiles.push({
+        x: p.x + Math.cos(angle) * 20,
+        y: p.y + Math.sin(angle) * 20,
+        vx: Math.cos(angle) * 620,
+        vy: Math.sin(angle) * 620,
+        radius: 9, life: 0.55, dmg: 120, kind: "E", hitDummy: false
+      });
+      tryPickupDaggers(26);
+    }
+
+    function useR() {
+      const p = state.player;
+      if (p.cooldowns.R > 0) return;
+      p.cooldowns.R = BASE_CD.R;
+
+      const radius = 135;
+      state.slashes.push({
+        x: p.x, y: p.y, angle: 0, radius,
+        life: 0.28, maxLife: 0.28, color: "#f85149"
+      });
+
+      const distToDummy = Math.hypot(state.dummy.x - p.x, state.dummy.y - p.y);
+      if (distToDummy <= radius + state.dummy.radius) {
+        state.dummy.snareTimer = 1.0;
+        dealDamageToDummy(210, "무자비(R) 속박");
+        addPassiveStack(false);
       }
 
-      // 맵 경계 제한
-      camera.position.x = THREE.MathUtils.clamp(camera.position.x, -65, 65);
-      camera.position.z = THREE.MathUtils.clamp(camera.position.z, -65, 65);
+      // 사방 단검 생성
+      for (let i = 0; i < 4; i++) {
+        const a = (Math.PI / 2) * i + Math.PI / 4;
+        spawnDagger(p.x + Math.cos(a) * 145, p.y + Math.sin(a) * 145, "궁극기(R)");
+      }
+      tryPickupDaggers(26);
+    }
 
-      // 근처 건물 탐색
-      nearestBuilding = null;
-      let minDist = 5.5;
-      for (const item of interactables) {
-        const dist = camera.position.distanceTo(item.markerPos);
-        if (dist < minDist) {
-          minDist = dist;
-          nearestBuilding = item;
+    function pointToSegmentDist(px, py, x1, y1, x2, y2) {
+      const l2 = (x2 - x1) ** 2 + (y2 - y1) ** 2;
+      if (l2 === 0) return Math.hypot(px - x1, py - y1);
+      let t = ((px - x1) * (x2 - x1) + (py - y1) * (y2 - y1)) / l2;
+      t = Math.max(0, Math.min(1, t));
+      return Math.hypot(px - (x1 + t * (x2 - x1)), py - (y1 + t * (y2 - y1)));
+    }
+
+    function update(dt) {
+      const p = state.player;
+      const d = state.dummy;
+
+      for (const k of Object.keys(p.cooldowns)) {
+        if (p.cooldowns[k] > 0) p.cooldowns[k] = Math.max(0, p.cooldowns[k] - dt);
+      }
+      if (p.qEmpoweredTimer > 0) {
+        p.qEmpoweredTimer -= dt;
+        if (p.qEmpoweredTimer <= 0) p.qEmpowered = false;
+      }
+      if (d.slowTimer > 0) d.slowTimer = Math.max(0, d.slowTimer - dt);
+      if (d.snareTimer > 0) d.snareTimer = Math.max(0, d.snareTimer - dt);
+      if (d.hitFlash > 0) d.hitFlash = Math.max(0, d.hitFlash - dt);
+
+      if (p.dash) {
+        const prevX = p.x, prevY = p.y;
+        p.dash.elapsed += dt;
+        const t = Math.min(1, p.dash.elapsed / p.dash.duration);
+        p.x = p.dash.startX + (p.dash.endX - p.dash.startX) * t;
+        p.y = p.dash.startY + (p.dash.endY - p.dash.startY) * t;
+
+        // 돌진 경로 상 허수아비 타격 판정
+        if (!p.dash.hitDummy) {
+          const dist = pointToSegmentDist(d.x, d.y, prevX, prevY, p.x, p.y);
+          if (dist <= d.radius + p.radius + 10) {
+            p.dash.hitDummy = true;
+            dealDamageToDummy(145, "비약(W) 적중");
+            addPassiveStack(false);
+          }
+        }
+        tryPickupDaggers(38);
+
+        if (t >= 1) {
+          p.dash = null;
+          tryPickupDaggers(38);
+        }
+      } else if (p.moveTarget) {
+        const dx = p.moveTarget.x - p.x;
+        const dy = p.moveTarget.y - p.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 4) {
+          const step = Math.min(dist, p.speed * dt);
+          p.x += (dx / dist) * step;
+          p.y += (dy / dist) * step;
+        } else {
+          p.moveTarget = null;
+        }
+        tryPickupDaggers(34);
+      }
+
+      // 투사체 업데이트
+      for (let i = state.projectiles.length - 1; i >= 0; i--) {
+        const pr = state.projectiles[i];
+        pr.x += pr.vx * dt;
+        pr.y += pr.vy * dt;
+        pr.life -= dt;
+
+        if (!pr.hitDummy && Math.hypot(d.x - pr.x, d.y - pr.y) <= d.radius + pr.radius) {
+          pr.hitDummy = true;
+          if (pr.kind === "E") {
+            d.slowTimer = 1.5;
+            dealDamageToDummy(pr.dmg, "협상(E) 적중");
+            addPassiveStack(false);
+            spawnDagger(d.x + (pr.vx > 0 ? 55 : -55), d.y + (pr.vy > 0 ? 35 : -35), "협상(E)");
+          } else {
+            dealDamageToDummy(pr.dmg, "단검 투척");
+          }
+        }
+
+        if (pr.life <= 0 || pr.x < 0 || pr.x > canvas.width || pr.y < 0 || pr.y > canvas.height) {
+          state.projectiles.splice(i, 1);
         }
       }
 
-      if (nearestBuilding) {
-        promptBadge.style.display = "block";
-      } else {
-        promptBadge.style.display = "none";
-        infoModal.style.display = "none";
+      // 단검 수명
+      for (let i = state.daggers.length - 1; i >= 0; i--) {
+        state.daggers[i].life -= dt;
+        if (state.daggers[i].life <= 0) state.daggers.splice(i, 1);
       }
 
-      renderer.render(scene, camera);
+      // 이펙트 및 플로팅 텍스트
+      for (let i = state.slashes.length - 1; i >= 0; i--) {
+        state.slashes[i].life -= dt;
+        if (state.slashes[i].life <= 0) state.slashes.splice(i, 1);
+      }
+      for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+        const ft = state.floatingTexts[i];
+        ft.y -= 32 * dt;
+        ft.life -= dt;
+        if (ft.life <= 0) state.floatingTexts.splice(i, 1);
+      }
+
+      renderHud();
     }
 
-    animate();
+    function renderHud() {
+      const p = state.player;
+      const items = [
+        { k: "Q", name: p.qEmpowered ? "강화표리" : "표리", cd: p.cooldowns.Q, emp: p.qEmpowered },
+        { k: "W", name: "비약", cd: p.cooldowns.W, emp: false },
+        { k: "E", name: "협상", cd: p.cooldowns.E, emp: false },
+        { k: "R", name: "무자비", cd: p.cooldowns.R, emp: false },
+        { k: "A/클릭", name: "평타", cd: p.cooldowns.AA, emp: p.passiveStacks === 5 }
+      ];
+      document.getElementById("skillHud").innerHTML = items.map(it => {
+        const cls = it.emp ? "skill-key empowered" : (it.cd > 0 ? "skill-key cd" : "skill-key ready");
+        const label = it.cd > 0 ? `${it.cd.toFixed(1)}s` : it.name;
+        return `<div class="${cls}"><strong>[${it.k}]</strong><br/>${label}</div>`;
+      }).join("");
 
-    window.addEventListener("resize", () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
+      document.getElementById("stackCount").textContent = `${p.passiveStacks} / 5`;
+      document.getElementById("totalDmg").textContent = state.stats.dmg.toLocaleString();
+      document.getElementById("daggerPickups").textContent = state.stats.pickups;
+      document.getElementById("wResets").textContent = state.stats.wResets;
+      document.getElementById("activeDaggers").textContent = state.daggers.length;
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // 그리드 배경
+      ctx.strokeStyle = "#18202c";
+      ctx.lineWidth = 1;
+      for (let x = 0; x < canvas.width; x += 48) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+      }
+      for (let y = 0; y < canvas.height; y += 48) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+      }
+
+      // 이동 목표 마커
+      if (state.player.moveTarget) {
+        ctx.strokeStyle = "#3fb950";
+        ctx.beginPath();
+        ctx.arc(state.player.moveTarget.x, state.player.moveTarget.y, 7, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // 바닥 단검
+      for (const dg of state.daggers) {
+        const ratio = Math.max(0, dg.life / dg.maxLife);
+        ctx.strokeStyle = "rgba(88, 166, 255, 0.35)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(dg.x, dg.y, 18 * ratio + 6, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = "#79c0ff";
+        ctx.beginPath();
+        ctx.moveTo(dg.x, dg.y - 12);
+        ctx.lineTo(dg.x + 6, dg.y + 4);
+        ctx.lineTo(dg.x, dg.y + 11);
+        ctx.lineTo(dg.x - 6, dg.y + 4);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // 허수아비
+      const d = state.dummy;
+      ctx.fillStyle = d.hitFlash > 0 ? "#ff9b94" : "#8b5cf6";
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 12px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("허수아비", d.x, d.y + 4);
+
+      // 상태이상 표시
+      if (d.slowTimer > 0) {
+        ctx.fillStyle = "#58a6ff";
+        ctx.fillText(`슬로우 ${d.slowTimer.toFixed(1)}s`, d.x, d.y - 34);
+      }
+      if (d.snareTimer > 0) {
+        ctx.strokeStyle = "#f85149";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, d.radius + 7, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // 쇼이치(플레이어)
+      const p = state.player;
+      ctx.fillStyle = p.qEmpowered ? "#e3b341" : "#f85149";
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#0d1117";
+      ctx.font = "bold 11px sans-serif";
+      ctx.fillText("쇼이치", p.x, p.y + 4);
+
+      // 투사체
+      for (const pr of state.projectiles) {
+        ctx.fillStyle = pr.kind === "E" ? "#ffa657" : "#79c0ff";
+        ctx.beginPath();
+        ctx.arc(pr.x, pr.y, pr.radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 참격 이펙트
+      for (const sl of state.slashes) {
+        ctx.strokeStyle = sl.color;
+        ctx.globalAlpha = Math.max(0, sl.life / sl.maxLife);
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(sl.x, sl.y, sl.radius, sl.angle - 0.9, sl.angle + 0.9);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+
+      // 플로팅 데미지/알림
+      for (const ft of state.floatingTexts) {
+        ctx.fillStyle = ft.color;
+        ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+        ctx.font = "bold 14px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    canvas.addEventListener("mousemove", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      state.mouse.x = ((e.clientX - rect.left) / rect.width) * canvas.width;
+      state.mouse.y = ((e.clientY - rect.top) / rect.height) * canvas.height;
     });
+
+    canvas.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      const rect = canvas.getBoundingClientRect();
+      state.player.moveTarget = {
+        x: ((e.clientX - rect.left) / rect.width) * canvas.width,
+        y: ((e.clientY - rect.top) / rect.height) * canvas.height
+      };
+    });
+
+    canvas.addEventListener("mousedown", (e) => {
+      if (e.button === 0) {
+        const rect = canvas.getBoundingClientRect();
+        state.mouse.x = ((e.clientX - rect.left) / rect.width) * canvas.width;
+        state.mouse.y = ((e.clientY - rect.top) / rect.height) * canvas.height;
+        useBasicAttack();
+      }
+    });
+
+    window.addEventListener("keydown", (e) => {
+      const key = e.key.toLowerCase();
+      if (key === "q") useQ();
+      else if (key === "w") useW();
+      else if (key === "e") useE();
+      else if (key === "r") useR();
+      else if (key === "a") useBasicAttack();
+      else if (e.code === "Space") {
+        e.preventDefault();
+        resetField();
+      }
+    });
+
+    document.getElementById("toggleNoCd").addEventListener("click", (e) => {
+      state.infiniteWReset = !state.infiniteWReset;
+      e.target.classList.toggle("active", state.infiniteWReset);
+      e.target.textContent = `W 무한초기화 연습: ${state.infiniteWReset ? "ON" : "OFF"}`;
+    });
+
+    document.getElementById("resetArena").addEventListener("click", resetField);
+
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      update(dt);
+      draw();
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
   </script>
 </body>
 </html>
