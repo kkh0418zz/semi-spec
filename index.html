@@ -3,18 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>쇼이치(Shoichi) 3D 비약·단검 연습 시뮬레이터</title>
+  <title>쇼이치(Shoichi) 비약·단검 연습 시뮬레이터</title>
   <style>
     :root {
-      --bg: #0b0f17;
-      --panel: rgba(18, 24, 36, 0.88);
+      --bg: #0c1017;
+      --panel: rgba(17, 23, 34, 0.88);
       --border: rgba(148, 163, 184, 0.22);
-      --text: #f1f5f9;
+      --text: #f8fafc;
       --muted: #94a3b8;
       --gold: #fbbf24;
       --cyan: #38bdf8;
-      --red: #fb7185;
-      --green: #4ade80;
+      --rose: #fb7185;
+      --emerald: #34d399;
     }
     * { box-sizing: border-box; user-select: none; }
     html, body {
@@ -26,13 +26,19 @@
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
     }
-    #viewport {
+    #stage {
       position: fixed;
       inset: 0;
       width: 100%;
       height: 100%;
     }
-    .top-bar {
+    .panel {
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .top-hud {
       position: fixed;
       top: 14px;
       left: 14px;
@@ -41,20 +47,14 @@
       justify-content: space-between;
       align-items: center;
       gap: 12px;
-      pointer-events: none;
       z-index: 10;
+      pointer-events: none;
     }
-    .title-box, .controls-box, .hud-panel, .side-panel {
-      background: var(--panel);
-      backdrop-filter: blur(10px);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      pointer-events: auto;
-    }
-    .title-box { padding: 10px 14px; }
-    .title-box h1 { margin: 0; font-size: 1.05rem; letter-spacing: -0.01em; }
-    .title-box p { margin: 3px 0 0; font-size: 0.78rem; color: var(--muted); }
-    .controls-box { padding: 8px 10px; display: flex; gap: 8px; align-items: center; }
+    .top-hud > * { pointer-events: auto; }
+    .title-card { padding: 10px 14px; }
+    .title-card h1 { margin: 0; font-size: 1.02rem; }
+    .title-card p { margin: 3px 0 0; font-size: 0.76rem; color: var(--muted); }
+    .toolbar { padding: 8px 10px; display: flex; gap: 8px; }
     button.btn {
       background: rgba(30, 41, 59, 0.9);
       color: var(--text);
@@ -63,63 +63,60 @@
       padding: 6px 11px;
       font-size: 0.78rem;
       cursor: pointer;
-      transition: border-color 0.15s, background 0.15s;
     }
     button.btn:hover { border-color: var(--cyan); }
     button.btn.active {
-      background: rgba(14, 116, 144, 0.55);
+      background: rgba(2, 132, 199, 0.35);
       border-color: var(--cyan);
-      color: #fff;
     }
-    .side-panel {
+    .right-drawer {
       position: fixed;
       top: 76px;
       right: 14px;
-      width: 268px;
+      width: 274px;
       padding: 12px;
       display: flex;
       flex-direction: column;
       gap: 10px;
       z-index: 10;
-      max-height: calc(100vh - 170px);
+      max-height: calc(100vh - 172px);
       overflow-y: auto;
     }
-    .section-title {
-      font-size: 0.78rem;
+    .sec-title {
+      font-size: 0.74rem;
       font-weight: 700;
       color: var(--cyan);
       margin-bottom: 6px;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.03em;
     }
-    .row {
+    .stat {
       display: flex;
       justify-content: space-between;
       font-size: 0.8rem;
       margin: 3px 0;
     }
-    .combo-list {
+    .combos {
       margin: 0;
-      padding-left: 15px;
-      font-size: 0.76rem;
+      padding-left: 16px;
+      font-size: 0.75rem;
       color: var(--muted);
-      line-height: 1.45;
+      line-height: 1.5;
     }
-    .combo-list strong { color: var(--text); }
-    .log-box {
+    .combos strong { color: var(--text); }
+    .log {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 0.72rem;
-      max-height: 120px;
+      max-height: 122px;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
       gap: 2px;
       color: var(--muted);
     }
-    .log-hit { color: var(--green); }
-    .log-reset { color: var(--gold); }
-    .log-warn { color: var(--red); }
-    .hud-panel {
+    .log .hit { color: var(--emerald); }
+    .log .reset { color: var(--gold); }
+    .log .err { color: var(--rose); }
+    .bottom-dock {
       position: fixed;
       bottom: 14px;
       left: 50%;
@@ -129,32 +126,23 @@
       align-items: center;
       gap: 14px;
       z-index: 10;
-      flex-wrap: wrap;
-      justify-content: center;
     }
-    .skill-slot {
-      min-width: 66px;
+    .keycap {
+      min-width: 68px;
       padding: 6px 9px;
       border-radius: 8px;
       border: 1px solid var(--border);
-      background: rgba(15, 23, 42, 0.85);
+      background: rgba(15, 23, 42, 0.9);
       text-align: center;
       font-size: 0.76rem;
     }
-    .skill-slot.ready { border-color: var(--cyan); }
-    .skill-slot.empowered {
+    .keycap.ready { border-color: var(--cyan); }
+    .keycap.empowered {
       border-color: var(--gold);
       color: var(--gold);
-      box-shadow: 0 0 12px rgba(251, 191, 36, 0.28);
+      box-shadow: 0 0 10px rgba(251, 191, 36, 0.3);
     }
-    .skill-slot.cd { opacity: 0.5; color: var(--muted); }
-    .badge {
-      font-size: 0.8rem;
-      padding: 6px 10px;
-      border-radius: 8px;
-      background: rgba(15, 23, 42, 0.85);
-      border: 1px solid var(--border);
-    }
+    .keycap.cd { opacity: 0.45; color: var(--muted); }
   </style>
   <script type="importmap">
     {
@@ -165,426 +153,466 @@
   </script>
 </head>
 <body>
-  <div id="viewport"></div>
+  <div id="stage"></div>
 
-  <div class="top-bar">
-    <div class="title-box">
-      <h1>쇼이치(Shoichi) 3D 비약·단검 시뮬레이터</h1>
-      <p>우클릭 이동/타겟 · W 개체 지정 비약(단검/허수아비만 가능) · Q 표리(Q2) · E 협상 · R 무자비 · A/좌클릭 평타 · Space 리셋</p>
+  <div class="top-hud">
+    <div class="panel title-card">
+      <h1>쇼이치(Shoichi) 비약·단검 연습장</h1>
+      <p>우클릭 이동 · W 개체 비약(적 뒤 통과 / 단검 회수 시 W 초기화) · Q 표리(Q2) · E 협상 · R 무자비 · A/좌클릭 평타 · Space 리셋</p>
     </div>
-    <div class="controls-box">
-      <button id="btnResetCd" class="btn active">스킬 쿨감 모드: ON</button>
-      <button id="btnResetField" class="btn">필드 초기화 (Space)</button>
+    <div class="panel toolbar">
+      <button id="btnPracticeCd" class="btn active">연습 쿨감: ON</button>
+      <button id="btnReset" class="btn">초기화 (Space)</button>
     </div>
   </div>
 
-  <aside class="side-panel">
+  <aside class="panel right-drawer">
     <div>
-      <div class="section-title">타겟 & W 규칙</div>
-      <div class="row"><span>현재 W 타겟</span><strong id="wTargetName" style="color:var(--muted)">없음 (맨땅 불가)</strong></div>
-      <div class="row"><span>패시브 스택</span><strong id="stackVal" style="color:var(--gold)">0 / 5</strong></div>
+      <div class="sec-title">타겟 & 패시브</div>
+      <div class="stat"><span>현재 W 대상</span><strong id="wTargetLabel" style="color:var(--muted)">없음</strong></div>
+      <div class="stat"><span>패시브 스택</span><strong id="passiveLabel" style="color:var(--gold)">0 / 5</strong></div>
     </div>
 
     <div>
-      <div class="section-title">연습 지표</div>
-      <div class="row"><span>누적 피해</span><strong id="statDmg">0</strong></div>
-      <div class="row"><span>단검 회수</span><strong id="statPickups">0</strong></div>
-      <div class="row"><span>W 리셋 횟수</span><strong id="statWReset">0</strong></div>
+      <div class="sec-title">연습 통계</div>
+      <div class="stat"><span>누적 피해</span><strong id="dmgLabel">0</strong></div>
+      <div class="stat"><span>단검 회수</span><strong id="pickupLabel">0</strong></div>
+      <div class="stat"><span>W 초기화</span><strong id="wResetLabel">0</strong></div>
     </div>
 
     <div>
-      <div class="section-title">비약 연습 콤보</div>
-      <ul class="combo-list">
-        <li><strong>기초 단검 타기:</strong> Q → Q2(단검 생성) → 단검에 W</li>
-        <li><strong>협상 연계:</strong> E 적중 후 단검에 W → 허수아비에 W</li>
-        <li><strong>5스택 터뜨리기:</strong> 스킬 5회 적중 → 평타로 단검 생성 → 단검에 W</li>
-        <li><strong>궁극기 단검:</strong> R 시전 후 주변 단검에 W 연쇄 탑승</li>
+      <div class="sec-title">실전 연계 콤보</div>
+      <ul class="combos">
+        <li><strong>E → W → Q → W:</strong> 협상 적중 뒤 단검 생성 → 상대에 W로 뒤로 넘어가며 단검 회수</li>
+        <li><strong>Q → Q2 → W:</strong> 표리 강화 후 전방 단검 생성 → 단검에 W 탑승</li>
+        <li><strong>5스택 평타 → W:</strong> 스킬 5회 적중 후 평타로 대상 뒤 단검 생성 → W 회수</li>
+        <li><strong>R → W 연쇄:</strong> 무자비 사방 단검 생성 후 각 단검에 W 탑승</li>
       </ul>
     </div>
 
     <div>
-      <div class="section-title">전투 로그</div>
-      <div id="logBox" class="log-box"></div>
+      <div class="sec-title">전투 로그</div>
+      <div id="logBox" class="log"></div>
     </div>
   </aside>
 
-  <div class="hud-panel">
-    <div id="skillSlots" style="display:flex; gap:8px;"></div>
-    <div class="badge">단검 <strong id="daggerCount" style="color:var(--cyan)">0</strong>개</div>
+  <div class="panel bottom-dock">
+    <div id="skillBar" style="display:flex; gap:8px;"></div>
+    <div style="font-size:0.8rem;">필드 단검 <strong id="daggerNum" style="color:var(--cyan)">0</strong></div>
   </div>
 
   <script type="module">
     import * as THREE from "three";
 
-    const container = document.getElementById("viewport");
+    const stage = document.getElementById("stage");
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color("#0b0f17");
-    scene.fog = new THREE.FogExp2("#0b0f17", 0.012);
+    scene.background = new THREE.Color("#0b1018");
 
-    // 쿼터뷰 3D 카메라 설정
+    // 루미아 섬 스타일 탑다운 쿼터뷰 카메라
     const aspect = window.innerWidth / window.innerHeight;
-    const frustumSize = 24;
+    const viewSize = 22;
     const camera = new THREE.OrthographicCamera(
-      (-frustumSize * aspect) / 2,
-      (frustumSize * aspect) / 2,
-      frustumSize / 2,
-      -frustumSize / 2,
+      (-viewSize * aspect) / 2,
+      (viewSize * aspect) / 2,
+      viewSize / 2,
+      -viewSize / 2,
       0.1,
       120
     );
-    const camOffset = new THREE.Vector3(14, 19, 14);
+    const camOffset = new THREE.Vector3(12.5, 18.5, 12.5);
     camera.position.copy(camOffset);
     camera.lookAt(0, 0, 0);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    container.appendChild(renderer.domElement);
+    stage.appendChild(renderer.domElement);
 
-    // 조명
-    const hemiLight = new THREE.HemisphereLight("#cbd5e1", "#1e293b", 0.9);
-    scene.add(hemiLight);
+    // 조명 및 바닥 텍스처
+    scene.add(new THREE.AmbientLight("#94a3b8", 0.75));
+    const sun = new THREE.DirectionalLight("#fffbeb", 1.65);
+    sun.position.set(14, 24, 12);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.left = -20;
+    sun.shadow.camera.right = 20;
+    sun.shadow.camera.top = 20;
+    sun.shadow.camera.bottom = -20;
+    scene.add(sun);
 
-    const dirLight = new THREE.DirectionalLight("#fff7ed", 1.5);
-    dirLight.position.set(16, 26, 12);
-    dirLight.castShadow = true;
-    dirLight.shadow.mapSize.set(2048, 2048);
-    dirLight.shadow.camera.near = 5;
-    dirLight.shadow.camera.far = 70;
-    const dCam = 22;
-    dirLight.shadow.camera.left = -dCam;
-    dirLight.shadow.camera.right = dCam;
-    dirLight.shadow.camera.top = dCam;
-    dirLight.shadow.camera.bottom = -dCam;
-    scene.add(dirLight);
+    function createTileTexture() {
+      const c = document.createElement("canvas");
+      c.width = 256;
+      c.height = 256;
+      const g = c.getContext("2d");
+      g.fillStyle = "#172030";
+      g.fillRect(0, 0, 256, 256);
+      g.strokeStyle = "#223047";
+      g.lineWidth = 2;
+      g.strokeRect(1, 1, 254, 254);
+      g.fillStyle = "rgba(148,163,184,0.04)";
+      g.fillRect(16, 16, 224, 224);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(18, 18);
+      return tex;
+    }
 
-    // 3D 아레나 바닥 및 그리드
-    const groundGeo = new THREE.CylinderGeometry(18, 18.6, 0.8, 48);
-    const groundMat = new THREE.MeshStandardMaterial({ color: "#151d2b", roughness: 0.75, metalness: 0.1 });
-    const ground = new THREE.Mesh(groundGeo, groundMat);
-    ground.position.y = -0.4;
+    const ground = new THREE.Mesh(
+      new THREE.CircleGeometry(17.5, 64),
+      new THREE.MeshStandardMaterial({
+        map: createTileTexture(),
+        roughness: 0.82,
+        metalness: 0.08
+      })
+    );
+    ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     scene.add(ground);
 
-    const grid = new THREE.GridHelper(32, 32, "#293548", "#1c2536");
-    grid.position.y = 0.01;
-    scene.add(grid);
-
-    // 쇼이치 3D 캐릭터 메쉬
-    const playerGroup = new THREE.Group();
-    const bodyMesh = new THREE.Mesh(
-      new THREE.CapsuleGeometry(0.55, 0.9, 8, 16),
-      new THREE.MeshStandardMaterial({ color: "#f43f5e", roughness: 0.35, metalness: 0.25 })
+    const borderRing = new THREE.Mesh(
+      new THREE.RingGeometry(17.3, 17.65, 64),
+      new THREE.MeshBasicMaterial({ color: "#334155", side: THREE.DoubleSide })
     );
-    bodyMesh.position.y = 1.0;
-    bodyMesh.castShadow = true;
-    playerGroup.add(bodyMesh);
+    borderRing.rotation.x = -Math.PI / 2;
+    borderRing.position.y = 0.02;
+    scene.add(borderRing);
 
-    const scarfMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(1.15, 0.22, 0.45),
-      new THREE.MeshStandardMaterial({ color: "#fbbf24", roughness: 0.4 })
+    // 쇼이치 모델
+    const player = new THREE.Group();
+    const pCoat = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.45, 0.65, 1.5, 16),
+      new THREE.MeshStandardMaterial({ color: "#e11d48", roughness: 0.4, metalness: 0.2 })
     );
-    scarfMesh.position.set(0, 1.45, 0.15);
-    scarfMesh.castShadow = true;
-    playerGroup.add(scarfMesh);
+    pCoat.position.y = 0.75;
+    pCoat.castShadow = true;
+    player.add(pCoat);
 
-    const playerRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.82, 0.98, 32),
+    const pHead = new THREE.Mesh(
+      new THREE.SphereGeometry(0.36, 16, 16),
+      new THREE.MeshStandardMaterial({ color: "#fde68a", roughness: 0.5 })
+    );
+    pHead.position.y = 1.72;
+    pHead.castShadow = true;
+    player.add(pHead);
+
+    const pScarf = new THREE.Mesh(
+      new THREE.BoxGeometry(0.95, 0.16, 0.35),
+      new THREE.MeshStandardMaterial({ color: "#fbbf24", roughness: 0.35 })
+    );
+    pScarf.position.set(0, 1.42, 0.1);
+    pScarf.castShadow = true;
+    player.add(pScarf);
+
+    const pIndicator = new THREE.Mesh(
+      new THREE.RingGeometry(0.72, 0.88, 32),
       new THREE.MeshBasicMaterial({ color: "#38bdf8", side: THREE.DoubleSide })
     );
-    playerRing.rotation.x = -Math.PI / 2;
-    playerRing.position.y = 0.04;
-    playerGroup.add(playerRing);
-    scene.add(playerGroup);
+    pIndicator.rotation.x = -Math.PI / 2;
+    pIndicator.position.y = 0.03;
+    player.add(pIndicator);
+    scene.add(player);
 
-    // 허수아비 3D 메쉬
-    const dummyGroup = new THREE.Group();
-    dummyGroup.position.set(4.5, 0, 0);
-    const dummyBase = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.9, 1.05, 0.25, 24),
-      new THREE.MeshStandardMaterial({ color: "#475569", roughness: 0.6 })
+    // 허수아비(실험체 더미) 모델
+    const dummy = new THREE.Group();
+    dummy.position.set(4.2, 0, 0);
+
+    const dPedestal = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.85, 0.98, 0.2, 24),
+      new THREE.MeshStandardMaterial({ color: "#334155", roughness: 0.65 })
     );
-    dummyBase.position.y = 0.125;
-    dummyBase.receiveShadow = true;
-    dummyGroup.add(dummyBase);
+    dPedestal.position.y = 0.1;
+    dPedestal.receiveShadow = true;
+    dummy.add(dPedestal);
 
-    const dummyBody = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.62, 0.68, 1.85, 24),
-      new THREE.MeshStandardMaterial({ color: "#8b5cf6", roughness: 0.45 })
+    const dTorso = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.55, 0.62, 1.65, 20),
+      new THREE.MeshStandardMaterial({ color: "#7c3aed", roughness: 0.45 })
     );
-    dummyBody.position.y = 1.15;
-    dummyBody.castShadow = true;
-    dummyGroup.add(dummyBody);
+    dTorso.position.y = 1.05;
+    dTorso.castShadow = true;
+    dummy.add(dTorso);
 
-    const dummyHead = new THREE.Mesh(
-      new THREE.SphereGeometry(0.45, 20, 20),
-      new THREE.MeshStandardMaterial({ color: "#c4b5fd", roughness: 0.4 })
+    const dHead = new THREE.Mesh(
+      new THREE.SphereGeometry(0.4, 20, 20),
+      new THREE.MeshStandardMaterial({ color: "#ddd6fe", roughness: 0.4 })
     );
-    dummyHead.position.y = 2.35;
-    dummyHead.castShadow = true;
-    dummyGroup.add(dummyHead);
-    scene.add(dummyGroup);
+    dHead.position.y = 2.12;
+    dHead.castShadow = true;
+    dummy.add(dHead);
+    scene.add(dummy);
 
-    // W 타겟 하이라이트 링 & 돌진 궤적 라인
-    const targetHighlight = new THREE.Mesh(
-      new THREE.RingGeometry(1.05, 1.28, 32),
+    // W 타겟 링 & 궤적 표시
+    const hoverRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.95, 1.16, 32),
       new THREE.MeshBasicMaterial({ color: "#fbbf24", side: THREE.DoubleSide })
     );
-    targetHighlight.rotation.x = -Math.PI / 2;
-    targetHighlight.position.y = 0.06;
-    targetHighlight.visible = false;
-    scene.add(targetHighlight);
+    hoverRing.rotation.x = -Math.PI / 2;
+    hoverRing.position.y = 0.05;
+    hoverRing.visible = false;
+    scene.add(hoverRing);
 
-    const previewLineGeo = new THREE.BufferGeometry().setFromPoints([
-      new THREE.Vector3(0, 0.12, 0),
-      new THREE.Vector3(0, 0.12, 0)
+    const wLineGeo = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(),
+      new THREE.Vector3()
     ]);
-    const previewLine = new THREE.Line(
-      previewLineGeo,
-      new THREE.LineBasicMaterial({ color: "#fbbf24" })
-    );
-    previewLine.visible = false;
-    scene.add(previewLine);
+    const wLine = new THREE.Line(wLineGeo, new THREE.LineBasicMaterial({ color: "#fbbf24" }));
+    wLine.visible = false;
+    scene.add(wLine);
 
-    const moveMarker = new THREE.Mesh(
-      new THREE.RingGeometry(0.35, 0.5, 24),
-      new THREE.MeshBasicMaterial({ color: "#4ade80", side: THREE.DoubleSide })
+    const moveRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.32, 0.46, 24),
+      new THREE.MeshBasicMaterial({ color: "#34d399", side: THREE.DoubleSide })
     );
-    moveMarker.rotation.x = -Math.PI / 2;
-    moveMarker.position.y = 0.04;
-    moveMarker.visible = false;
-    scene.add(moveMarker);
+    moveRing.rotation.x = -Math.PI / 2;
+    moveRing.position.y = 0.04;
+    moveRing.visible = false;
+    scene.add(moveRing);
 
-    // 게임 상태
-    const BASE_CD = { Q: 2.8, W: 7.0, E: 6.0, R: 16.0, AA: 0.5 };
+    const BASE_CD = { Q: 2.5, W: 6.5, E: 5.5, R: 15.0, AA: 0.48 };
     const state = {
-      groundPoint: new THREE.Vector3(4.5, 0, 0),
-      hoveredTarget: null, // { type: "dagger" | "dummy", ref, pos }
-      moveTarget: null,
-      passiveStacks: 0,
+      cursorGround: new THREE.Vector3(4.2, 0, 0),
+      hovered: null, // { type: "dagger" | "dummy", pos: Vector3 }
+      moveDest: null,
+      stacks: 0,
       qEmpowered: false,
       qTimer: 0,
       cooldowns: { Q: 0, W: 0, E: 0, R: 0, AA: 0 },
       dash: null,
-      dummyHitFlash: 0,
+      dummyFlash: 0,
       dummySnare: 0,
-      dummySlow: 0,
-      resetCdMode: true,
-      daggers: [],     // { mesh, pos, life, maxLife, source }
-      projectiles: [], // { mesh, vel, life, dmg, kind, hitDummy }
-      effects: [],     // { mesh, life, maxLife, scaleSpeed }
+      practiceCd: true,
+      daggers: [],     // { group, pos, life, maxLife, label }
+      projectiles: [], // { mesh, vel, life, dmg, kind, hit }
+      fx: [],          // { mesh, mat, life, maxLife }
       stats: { dmg: 0, pickups: 0, wResets: 0 },
       logs: []
     };
 
-    function addLog(msg, cls = "") {
-      state.logs.unshift({ msg, cls });
-      if (state.logs.length > 25) state.logs.pop();
+    function pushLog(text, type = "") {
+      state.logs.unshift({ text, type });
+      if (state.logs.length > 26) state.logs.pop();
       document.getElementById("logBox").innerHTML = state.logs
-        .map(l => `<div class="${l.cls ? "log-" + l.cls : ""}">${l.msg}</div>`)
+        .map(x => `<div class="${x.type}">${x.text}</div>`)
         .join("");
     }
 
-    function createDaggerMesh() {
+    function clampPos(vec) {
+      const dist = Math.hypot(vec.x, vec.z);
+      if (dist > 16.2) {
+        const s = 16.2 / dist;
+        vec.x *= s;
+        vec.z *= s;
+      }
+      vec.y = 0;
+    }
+
+    function makeDaggerVisual() {
       const g = new THREE.Group();
       const blade = new THREE.Mesh(
-        new THREE.ConeGeometry(0.2, 1.15, 6),
+        new THREE.ConeGeometry(0.18, 1.1, 6),
         new THREE.MeshStandardMaterial({
           color: "#38bdf8",
           emissive: "#0284c7",
-          emissiveIntensity: 0.45,
-          metalness: 0.6,
+          emissiveIntensity: 0.5,
+          metalness: 0.65,
           roughness: 0.2
         })
       );
       blade.rotation.x = Math.PI / 2;
-      blade.position.y = 0.45;
+      blade.position.y = 0.4;
       blade.castShadow = true;
       g.add(blade);
 
-      const ring = new THREE.Mesh(
-        new THREE.RingGeometry(0.68, 0.82, 24),
+      const halo = new THREE.Mesh(
+        new THREE.RingGeometry(0.62, 0.76, 24),
         new THREE.MeshBasicMaterial({ color: "#38bdf8", side: THREE.DoubleSide })
       );
-      ring.rotation.x = -Math.PI / 2;
-      ring.position.y = 0.05;
-      g.add(ring);
+      halo.rotation.x = -Math.PI / 2;
+      halo.position.y = 0.04;
+      g.add(halo);
       return g;
     }
 
-    function spawnDagger(x, z, source = "단검", life = 7.0) {
-      const r = Math.hypot(x, z);
-      if (r > 16.5) {
-        const s = 16.5 / r;
-        x *= s;
-        z *= s;
-      }
-      const mesh = createDaggerMesh();
-      mesh.position.set(x, 0, z);
-      scene.add(mesh);
-      state.daggers.push({ mesh, pos: new THREE.Vector3(x, 0, z), life, maxLife: life, source });
+    function dropDagger(x, z, label = "단검", life = 7.5) {
+      const v = new THREE.Vector3(x, 0, z);
+      clampPos(v);
+      const group = makeDaggerVisual();
+      group.position.copy(v);
+      scene.add(group);
+      state.daggers.push({ group, pos: v, life, maxLife: life, label });
     }
 
-    function spawnSlashEffect(pos, radius, colorHex, duration = 0.2) {
-      const geo = new THREE.RingGeometry(radius * 0.65, radius, 32);
+    function addFx(pos, radius, color, life = 0.18) {
       const mat = new THREE.MeshBasicMaterial({
-        color: colorHex,
+        color,
         side: THREE.DoubleSide,
         transparent: true,
         opacity: 0.85
       });
-      const mesh = new THREE.Mesh(geo, mat);
+      const mesh = new THREE.Mesh(new THREE.RingGeometry(radius * 0.6, radius, 32), mat);
       mesh.rotation.x = -Math.PI / 2;
-      mesh.position.set(pos.x, 0.08, pos.z);
+      mesh.position.set(pos.x, 0.07, pos.z);
       scene.add(mesh);
-      state.effects.push({ mesh, mat, life: duration, maxLife: duration });
+      state.fx.push({ mesh, mat, life, maxLife: life });
     }
 
-    function addPassiveStack(fromAA = false) {
-      if (fromAA) {
-        if (state.passiveStacks >= 5) {
-          state.passiveStacks = 0;
-          const dir = new THREE.Vector3().subVectors(dummyGroup.position, playerGroup.position).setY(0).normalize();
-          spawnDagger(
-            dummyGroup.position.x + dir.x * 2.4,
-            dummyGroup.position.z + dir.z * 2.4,
+    function gainPassive(fromBasic = false) {
+      if (fromBasic) {
+        if (state.stacks >= 5) {
+          state.stacks = 0;
+          const dir = new THREE.Vector3().subVectors(dummy.position, player.position).setY(0).normalize();
+          // 5스택 평타 시 상대 뒤쪽에 단검 생성
+          dropDagger(
+            dummy.position.x + dir.x * 2.2,
+            dummy.position.z + dir.z * 2.2,
             "패시브 5스택"
           );
-          addLog("패시브 5스택 발동! 허수아비 뒤 단검 생성", "reset");
+          pushLog("5스택 평타! 상대 뒤 단검 생성", "reset");
         }
         return;
       }
-      if (state.passiveStacks < 5) {
-        state.passiveStacks += 1;
-        if (state.passiveStacks === 5) {
-          addLog("패시브 5스택 달성 — 평타 시 단검 생성!", "reset");
+      if (state.stacks < 5) {
+        state.stacks += 1;
+        if (state.stacks === 5) {
+          pushLog("패시브 5스택 완충 — 평타 시 대상 뒤 단검 드랍", "reset");
         }
       }
     }
 
-    function damageDummy(amount, label = "") {
-      const dmg = Math.round(amount);
-      state.stats.dmg += dmg;
-      state.dummyHitFlash = 0.14;
-      if (label) addLog(`${label}: ${dmg} 피해`, "hit");
+    function applyDamage(amount, label = "") {
+      const val = Math.round(amount);
+      state.stats.dmg += val;
+      state.dummyFlash = 0.14;
+      if (label) pushLog(`${label}: ${val} 피해`, "hit");
     }
 
-    function checkDaggerPickup(pickupRadius = 1.65) {
-      let picked = false;
+    function pickupNearbyDaggers(radius = 1.65) {
+      let pickedCount = 0;
       for (let i = state.daggers.length - 1; i >= 0; i--) {
         const dg = state.daggers[i];
-        const dist = Math.hypot(playerGroup.position.x - dg.pos.x, playerGroup.position.z - dg.pos.z);
-        if (dist <= pickupRadius) {
-          scene.remove(dg.mesh);
+        const d = Math.hypot(player.position.x - dg.pos.x, player.position.z - dg.pos.z);
+        if (d <= radius) {
+          scene.remove(dg.group);
           state.daggers.splice(i, 1);
-          picked = true;
+          pickedCount += 1;
           state.stats.pickups += 1;
 
-          // 회수 시 허수아비 방향으로 단검 투척
-          const dir = new THREE.Vector3().subVectors(dummyGroup.position, dg.pos).setY(0).normalize();
-          const projMesh = new THREE.Mesh(
-            new THREE.OctahedronGeometry(0.28, 0),
+          // 단검 회수 시 허수아비 방향으로 단검 투척
+          const dir = new THREE.Vector3().subVectors(dummy.position, dg.pos).setY(0).normalize();
+          const proj = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.25, 0),
             new THREE.MeshStandardMaterial({ color: "#38bdf8", emissive: "#0ea5e9" })
           );
-          projMesh.position.set(dg.pos.x, 1.0, dg.pos.z);
-          scene.add(projMesh);
+          proj.position.set(dg.pos.x, 1.0, dg.pos.z);
+          scene.add(proj);
           state.projectiles.push({
-            mesh: projMesh,
-            vel: dir.multiplyScalar(26),
+            mesh: proj,
+            vel: dir.multiplyScalar(28),
             life: 0.45,
             dmg: 80,
-            kind: "daggerThrow",
-            hitDummy: false
+            kind: "throw",
+            hit: false
           });
-          addLog(`단검 회수 (${dg.source})`, "hit");
+          pushLog(`단검 회수 (${dg.label})`, "hit");
         }
       }
-      if (picked) {
+      if (pickedCount > 0) {
         state.cooldowns.W = 0;
         state.stats.wResets += 1;
-        addLog("비약(W) 쿨타임 초기화!", "reset");
+        pushLog("단검 회수로 비약(W) 쿨타임 초기화!", "reset");
       }
     }
 
-    function faceGroundPoint() {
-      const dx = state.groundPoint.x - playerGroup.position.x;
-      const dz = state.groundPoint.z - playerGroup.position.z;
+    function aimAtCursor() {
+      const dx = state.cursorGround.x - player.position.x;
+      const dz = state.cursorGround.z - player.position.z;
       if (Math.hypot(dx, dz) > 0.01) {
-        playerGroup.rotation.y = Math.atan2(dx, dz);
+        player.rotation.y = Math.atan2(dx, dz);
       }
     }
 
-    function useBasicAttack() {
+    function castAA() {
       if (state.cooldowns.AA > 0) return;
       state.cooldowns.AA = BASE_CD.AA;
-      faceGroundPoint();
+      aimAtCursor();
+      const fwd = new THREE.Vector3(Math.sin(player.rotation.y), 0, Math.cos(player.rotation.y));
+      const spot = player.position.clone().addScaledVector(fwd, 1.7);
+      addFx(spot, 1.5, "#f8fafc", 0.13);
 
-      const forward = new THREE.Vector3(Math.sin(playerGroup.rotation.y), 0, Math.cos(playerGroup.rotation.y));
-      const hitCenter = playerGroup.position.clone().addScaledVector(forward, 1.8);
-      spawnSlashEffect(hitCenter, 1.6, "#f8fafc", 0.14);
-
-      const distToDummy = Math.hypot(dummyGroup.position.x - hitCenter.x, dummyGroup.position.z - hitCenter.z);
-      if (distToDummy <= 2.3) {
-        const isEmp = state.passiveStacks === 5;
-        damageDummy(isEmp ? 150 : 70, isEmp ? "강화 평타(5스택)" : "기본 공격");
-        addPassiveStack(true);
+      if (Math.hypot(dummy.position.x - spot.x, dummy.position.z - spot.z) <= 2.2) {
+        const empoweredAA = state.stacks === 5;
+        applyDamage(empoweredAA ? 150 : 70, empoweredAA ? "강화 평타(5스택)" : "기본 공격");
+        gainPassive(true);
       }
-      checkDaggerPickup(1.5);
+      pickupNearbyDaggers(1.55);
     }
 
-    function useQ() {
+    function castQ() {
       if (state.cooldowns.Q > 0) return;
-      faceGroundPoint();
+      aimAtCursor();
       const emp = state.qEmpowered;
-      state.cooldowns.Q = state.resetCdMode ? 0.35 : BASE_CD.Q;
+      state.cooldowns.Q = state.practiceCd ? 0.35 : BASE_CD.Q;
       state.qEmpowered = false;
       state.qTimer = 0;
 
-      const forward = new THREE.Vector3(Math.sin(playerGroup.rotation.y), 0, Math.cos(playerGroup.rotation.y));
-      const range = emp ? 3.2 : 2.3;
-      const center = playerGroup.position.clone().addScaledVector(forward, range * 0.65);
-      spawnSlashEffect(center, emp ? 2.4 : 1.7, emp ? "#fbbf24" : "#38bdf8", 0.18);
+      const fwd = new THREE.Vector3(Math.sin(player.rotation.y), 0, Math.cos(player.rotation.y));
+      const spot = player.position.clone().addScaledVector(fwd, emp ? 2.1 : 1.5);
+      addFx(spot, emp ? 2.3 : 1.65, emp ? "#fbbf24" : "#38bdf8", 0.18);
 
-      const hit = Math.hypot(dummyGroup.position.x - center.x, dummyGroup.position.z - center.z) <= (emp ? 3.1 : 2.4);
+      const hit = Math.hypot(dummy.position.x - spot.x, dummy.position.z - spot.z) <= (emp ? 3.0 : 2.35);
       if (hit) {
-        damageDummy(emp ? 170 : 110, emp ? "강화 표리(Q2)" : "표리(Q)");
-        addPassiveStack(false);
+        applyDamage(emp ? 175 : 115, emp ? "강화 표리(Q2)" : "표리(Q)");
+        gainPassive(false);
         if (!emp) {
           state.qEmpowered = true;
-          state.qTimer = 6.0;
-          addLog("Q 적중 → 강화 표리(Q2) 장전", "reset");
+          state.qTimer = 6.5;
+          pushLog("Q 적중 → 강화 표리(Q2) 준비됨", "reset");
         } else {
-          const drop = playerGroup.position.clone().addScaledVector(forward, 4.2);
-          spawnDagger(drop.x, drop.z, "강화 Q");
+          const drop = player.position.clone().addScaledVector(fwd, 3.8);
+          dropDagger(drop.x, drop.z, "강화 Q");
         }
       } else if (emp) {
-        const drop = playerGroup.position.clone().addScaledVector(forward, 4.2);
-        spawnDagger(drop.x, drop.z, "강화 Q");
+        const drop = player.position.clone().addScaledVector(fwd, 3.8);
+        dropDagger(drop.x, drop.z, "강화 Q");
       }
-      checkDaggerPickup(1.5);
+      pickupNearbyDaggers(1.55);
     }
 
-    // 핵심 규칙: W는 단검이나 허수아비 개체에만 탑승 가능 (맨땅 불가)
-    function useW() {
+    // 비약(W): 단검 또는 허수아비 개체에만 사용 가능
+    // 허수아비 대상 시 진입 방향 기준 상대 '뒤쪽'으로 넘어가 단검 회수 동선 확보
+    function castW() {
       if (state.cooldowns.W > 0 || state.dash) return;
-      const target = state.hoveredTarget;
+      const target = state.hovered;
       if (!target) {
-        addLog("W 실패: 단검 또는 허수아비 개체를 지정해야 합니다.", "warn");
+        pushLog("W 불가: 단검 또는 허수아비 개체를 지정하세요.", "err");
         return;
       }
 
-      state.cooldowns.W = state.resetCdMode ? 0.4 : BASE_CD.W;
-      state.moveTarget = null;
-      moveMarker.visible = false;
+      state.cooldowns.W = state.practiceCd ? 0.35 : BASE_CD.W;
+      state.moveDest = null;
+      moveRing.visible = false;
 
-      const start = playerGroup.position.clone();
-      const end = target.pos.clone();
-      end.y = 0;
-      const dx = end.x - start.x;
-      const dz = end.z - start.z;
-      playerGroup.rotation.y = Math.atan2(dx, dz);
+      const start = player.position.clone();
+      const dir = new THREE.Vector3().subVectors(target.pos, start).setY(0);
+      if (dir.lengthSq() < 0.0001) {
+        dir.set(Math.sin(player.rotation.y), 0, Math.cos(player.rotation.y));
+      } else {
+        dir.normalize();
+      }
+      player.rotation.y = Math.atan2(dir.x, dir.z);
+
+      let end;
+      if (target.type === "dummy") {
+        // 상대(허수아비)를 통과해 뒤쪽으로 넘어가는 착지점 계산
+        end = target.pos.clone().addScaledVector(dir, 2.35);
+      } else {
+        end = target.pos.clone();
+      }
+      clampPos(end);
 
       state.dash = {
         start,
@@ -594,223 +622,211 @@
         hitDummy: false,
         targetType: target.type
       };
-      addLog(`비약(W) → ${target.type === "dagger" ? "단검" : "허수아비"} 탑승`, "hit");
+      pushLog(
+        target.type === "dummy" ? "비약(W) → 상대 뒤로 통과 돌진!" : "비약(W) → 단검 탑승",
+        "hit"
+      );
     }
 
-    function useE() {
+    function castE() {
       if (state.cooldowns.E > 0) return;
-      faceGroundPoint();
-      state.cooldowns.E = state.resetCdMode ? 0.4 : BASE_CD.E;
+      aimAtCursor();
+      state.cooldowns.E = state.practiceCd ? 0.35 : BASE_CD.E;
 
-      const forward = new THREE.Vector3(Math.sin(playerGroup.rotation.y), 0, Math.cos(playerGroup.rotation.y));
-      // 뒤로 살짝 백스텝 후 전방 단검 투척
-      playerGroup.position.addScaledVector(forward, -1.8);
-      clampToArena(playerGroup.position);
+      const fwd = new THREE.Vector3(Math.sin(player.rotation.y), 0, Math.cos(player.rotation.y));
+      // 뒤로 물러나며 전방 투척
+      player.position.addScaledVector(fwd, -1.7);
+      clampPos(player.position);
 
-      const projMesh = new THREE.Mesh(
-        new THREE.ConeGeometry(0.28, 1.2, 8),
+      const proj = new THREE.Mesh(
+        new THREE.ConeGeometry(0.26, 1.15, 8),
         new THREE.MeshStandardMaterial({ color: "#fb923c", emissive: "#ea580c" })
       );
-      projMesh.rotation.x = Math.PI / 2;
-      projMesh.rotation.y = playerGroup.rotation.y;
-      projMesh.position.set(playerGroup.position.x, 1.0, playerGroup.position.z);
-      scene.add(projMesh);
+      proj.rotation.x = Math.PI / 2;
+      proj.rotation.y = player.rotation.y;
+      proj.position.set(player.position.x, 1.0, player.position.z);
+      scene.add(proj);
 
       state.projectiles.push({
-        mesh: projMesh,
-        vel: forward.clone().multiplyScalar(25),
-        life: 0.6,
+        mesh: proj,
+        vel: fwd.clone().multiplyScalar(26),
+        life: 0.58,
         dmg: 125,
         kind: "E",
-        hitDummy: false
+        hit: false
       });
-      checkDaggerPickup(1.5);
+      pickupNearbyDaggers(1.55);
     }
 
-    function useR() {
+    function castR() {
       if (state.cooldowns.R > 0) return;
-      state.cooldowns.R = state.resetCdMode ? 0.5 : BASE_CD.R;
-      spawnSlashEffect(playerGroup.position, 4.4, "#fb7185", 0.28);
+      state.cooldowns.R = state.practiceCd ? 0.45 : BASE_CD.R;
+      addFx(player.position, 4.3, "#fb7185", 0.28);
 
-      const dist = Math.hypot(
-        dummyGroup.position.x - playerGroup.position.x,
-        dummyGroup.position.z - playerGroup.position.z
-      );
-      if (dist <= 5.2) {
+      if (Math.hypot(dummy.position.x - player.position.x, dummy.position.z - player.position.z) <= 5.0) {
         state.dummySnare = 1.2;
-        damageDummy(215, "무자비(R) 적중");
-        addPassiveStack(false);
+        applyDamage(210, "무자비(R) 속박");
+        gainPassive(false);
       }
 
       for (let i = 0; i < 4; i++) {
         const ang = (Math.PI / 2) * i + Math.PI / 4;
-        spawnDagger(
-          playerGroup.position.x + Math.cos(ang) * 4.5,
-          playerGroup.position.z + Math.sin(ang) * 4.5,
-          "궁극기(R)"
+        dropDagger(
+          player.position.x + Math.cos(ang) * 4.4,
+          player.position.z + Math.sin(ang) * 4.4,
+          "무자비(R)"
         );
       }
-      checkDaggerPickup(1.5);
+      pickupNearbyDaggers(1.55);
     }
 
-    function clampToArena(vec) {
-      const r = Math.hypot(vec.x, vec.z);
-      if (r > 16.5) {
-        const s = 16.5 / r;
-        vec.x *= s;
-        vec.z *= s;
-      }
-    }
-
-    function resetField() {
-      playerGroup.position.set(-4.5, 0, 0);
-      playerGroup.rotation.y = Math.PI / 2;
-      dummyGroup.position.set(4.5, 0, 0);
-      state.moveTarget = null;
-      moveMarker.visible = false;
+    function resetArena() {
+      player.position.set(-4.2, 0, 0);
+      player.rotation.y = Math.PI / 2;
+      dummy.position.set(4.2, 0, 0);
+      state.moveDest = null;
+      moveRing.visible = false;
       state.dash = null;
-      state.passiveStacks = 0;
+      state.stacks = 0;
       state.qEmpowered = false;
       state.qTimer = 0;
       state.dummySnare = 0;
-      state.dummySlow = 0;
       state.cooldowns = { Q: 0, W: 0, E: 0, R: 0, AA: 0 };
 
-      for (const dg of state.daggers) scene.remove(dg.mesh);
+      for (const dg of state.daggers) scene.remove(dg.group);
       state.daggers = [];
       for (const pr of state.projectiles) scene.remove(pr.mesh);
       state.projectiles = [];
-      for (const ef of state.effects) scene.remove(ef.mesh);
-      state.effects = [];
-
+      for (const ef of state.fx) {
+        scene.remove(ef.mesh);
+        ef.mesh.geometry.dispose();
+        ef.mat.dispose();
+      }
+      state.fx = [];
       state.stats = { dmg: 0, pickups: 0, wResets: 0 };
-      addLog("필드 초기화 완료", "reset");
+      pushLog("연습장 초기화", "reset");
     }
 
-    // 마우스 레이캐스팅 (지면 및 개체 타겟팅 판별)
     const raycaster = new THREE.Raycaster();
-    const pointerNDC = new THREE.Vector2();
+    const ndc = new THREE.Vector2();
     const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
-    function updatePointerTargeting(clientX, clientY) {
-      pointerNDC.x = (clientX / window.innerWidth) * 2 - 1;
-      pointerNDC.y = -(clientY / window.innerHeight) * 2 + 1;
-      raycaster.setFromCamera(pointerNDC, camera);
-      raycaster.ray.intersectPlane(groundPlane, state.groundPoint);
+    function updateHoverTarget(clientX, clientY) {
+      ndc.x = (clientX / window.innerWidth) * 2 - 1;
+      ndc.y = -(clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(ndc, camera);
+      raycaster.ray.intersectPlane(groundPlane, state.cursorGround);
 
-      // 커서 지점 근처의 단검 또는 허수아비 탐색
-      let best = null;
-      let bestDist = 2.1;
+      let found = null;
+      let bestDist = 2.05;
 
       for (const dg of state.daggers) {
-        const d = Math.hypot(dg.pos.x - state.groundPoint.x, dg.pos.z - state.groundPoint.z);
-        if (d < bestDist) {
-          bestDist = d;
-          best = { type: "dagger", ref: dg, pos: dg.pos.clone() };
+        const dist = Math.hypot(dg.pos.x - state.cursorGround.x, dg.pos.z - state.cursorGround.z);
+        if (dist < bestDist) {
+          bestDist = dist;
+          found = { type: "dagger", pos: dg.pos.clone() };
         }
       }
-      const dDummy = Math.hypot(dummyGroup.position.x - state.groundPoint.x, dummyGroup.position.z - state.groundPoint.z);
-      if (dDummy < Math.max(bestDist, 1.85)) {
-        best = { type: "dummy", ref: dummyGroup, pos: dummyGroup.position.clone() };
+
+      const dDummy = Math.hypot(dummy.position.x - state.cursorGround.x, dummy.position.z - state.cursorGround.z);
+      if (dDummy < Math.max(bestDist, 1.8)) {
+        found = { type: "dummy", pos: dummy.position.clone() };
       }
 
-      state.hoveredTarget = best;
+      state.hovered = found;
 
-      if (best && state.cooldowns.W <= 0 && !state.dash) {
-        targetHighlight.visible = true;
-        targetHighlight.position.set(best.pos.x, 0.06, best.pos.z);
-        targetHighlight.material.color.set(best.type === "dagger" ? "#38bdf8" : "#fbbf24");
+      if (found && state.cooldowns.W <= 0 && !state.dash) {
+        hoverRing.visible = true;
+        hoverRing.position.set(found.pos.x, 0.05, found.pos.z);
+        hoverRing.material.color.set(found.type === "dagger" ? "#38bdf8" : "#fbbf24");
 
-        const positions = previewLine.geometry.attributes.position;
-        positions.setXYZ(0, playerGroup.position.x, 0.25, playerGroup.position.z);
-        positions.setXYZ(1, best.pos.x, 0.25, best.pos.z);
-        positions.needsUpdate = true;
-        previewLine.visible = true;
+        const linePos = wLine.geometry.attributes.position;
+        linePos.setXYZ(0, player.position.x, 0.25, player.position.z);
+        linePos.setXYZ(1, found.pos.x, 0.25, found.pos.z);
+        linePos.needsUpdate = true;
+        wLine.visible = true;
       } else {
-        targetHighlight.visible = false;
-        previewLine.visible = false;
+        hoverRing.visible = false;
+        wLine.visible = false;
       }
     }
 
-    window.addEventListener("pointermove", (e) => {
-      updatePointerTargeting(e.clientX, e.clientY);
-    });
+    window.addEventListener("pointermove", (e) => updateHoverTarget(e.clientX, e.clientY));
 
     renderer.domElement.addEventListener("contextmenu", (e) => {
       e.preventDefault();
-      updatePointerTargeting(e.clientX, e.clientY);
+      updateHoverTarget(e.clientX, e.clientY);
       if (state.dash) return;
-      const dest = state.groundPoint.clone();
-      dest.y = 0;
-      clampToArena(dest);
-      state.moveTarget = dest;
-      moveMarker.position.set(dest.x, 0.04, dest.z);
-      moveMarker.visible = true;
+      const dest = state.cursorGround.clone();
+      clampPos(dest);
+      state.moveDest = dest;
+      moveRing.position.set(dest.x, 0.04, dest.z);
+      moveRing.visible = true;
     });
 
     renderer.domElement.addEventListener("pointerdown", (e) => {
       if (e.button === 0) {
-        updatePointerTargeting(e.clientX, e.clientY);
-        useBasicAttack();
+        updateHoverTarget(e.clientX, e.clientY);
+        castAA();
       }
     });
 
     window.addEventListener("keydown", (e) => {
-      const k = e.key.toLowerCase();
-      if (k === "q") useQ();
-      else if (k === "w") useW();
-      else if (k === "e") useE();
-      else if (k === "r") useR();
-      else if (k === "a") useBasicAttack();
+      const key = e.key.toLowerCase();
+      if (key === "q") castQ();
+      else if (key === "w") castW();
+      else if (key === "e") castE();
+      else if (key === "r") castR();
+      else if (key === "a") castAA();
       else if (e.code === "Space") {
         e.preventDefault();
-        resetField();
+        resetArena();
       }
     });
 
-    document.getElementById("btnResetCd").addEventListener("click", (e) => {
-      state.resetCdMode = !state.resetCdMode;
-      e.target.classList.toggle("active", state.resetCdMode);
-      e.target.textContent = `스킬 쿨감 모드: ${state.resetCdMode ? "ON" : "OFF"}`;
+    document.getElementById("btnPracticeCd").addEventListener("click", (e) => {
+      state.practiceCd = !state.practiceCd;
+      e.target.classList.toggle("active", state.practiceCd);
+      e.target.textContent = `연습 쿨감: ${state.practiceCd ? "ON" : "OFF"}`;
     });
-    document.getElementById("btnResetField").addEventListener("click", resetField);
+    document.getElementById("btnReset").addEventListener("click", resetArena);
 
-    function syncUI() {
-      const slots = [
+    function refreshHUD() {
+      const list = [
         { k: "Q", name: state.qEmpowered ? "강화표리" : "표리", cd: state.cooldowns.Q, emp: state.qEmpowered },
         { k: "W", name: "비약", cd: state.cooldowns.W, emp: false },
         { k: "E", name: "협상", cd: state.cooldowns.E, emp: false },
         { k: "R", name: "무자비", cd: state.cooldowns.R, emp: false },
-        { k: "A/클릭", name: "평타", cd: state.cooldowns.AA, emp: state.passiveStacks === 5 }
+        { k: "A/좌클릭", name: "평타", cd: state.cooldowns.AA, emp: state.stacks === 5 }
       ];
-      document.getElementById("skillSlots").innerHTML = slots
+      document.getElementById("skillBar").innerHTML = list
         .map(s => {
-          const cls = s.emp ? "empowered" : s.cd > 0 ? "cd" : "ready";
+          const cls = s.emp ? "keycap empowered" : s.cd > 0 ? "keycap cd" : "keycap ready";
           const txt = s.cd > 0 ? `${s.cd.toFixed(1)}s` : s.name;
-          return `<div class="skill-slot ${cls}"><strong>[${s.k}]</strong><br/>${txt}</div>`;
+          return `<div class="${cls}"><strong>[${s.k}]</strong><br/>${txt}</div>`;
         })
         .join("");
 
-      const targetEl = document.getElementById("wTargetName");
-      if (state.hoveredTarget) {
-        targetEl.textContent = state.hoveredTarget.type === "dagger" ? "바닥 단검" : "허수아비";
-        targetEl.style.color = state.hoveredTarget.type === "dagger" ? "#38bdf8" : "#fbbf24";
+      const targetEl = document.getElementById("wTargetLabel");
+      if (state.hovered) {
+        targetEl.textContent = state.hovered.type === "dagger" ? "바닥 단검" : "허수아비 (뒤로 통과)";
+        targetEl.style.color = state.hovered.type === "dagger" ? "#38bdf8" : "#fbbf24";
       } else {
         targetEl.textContent = "없음 (맨땅 불가)";
         targetEl.style.color = "#94a3b8";
       }
 
-      document.getElementById("stackVal").textContent = `${state.passiveStacks} / 5`;
-      document.getElementById("statDmg").textContent = state.stats.dmg.toLocaleString();
-      document.getElementById("statPickups").textContent = state.stats.pickups;
-      document.getElementById("statWReset").textContent = state.stats.wResets;
-      document.getElementById("daggerCount").textContent = state.daggers.length;
+      document.getElementById("passiveLabel").textContent = `${state.stacks} / 5`;
+      document.getElementById("dmgLabel").textContent = state.stats.dmg.toLocaleString();
+      document.getElementById("pickupLabel").textContent = state.stats.pickups;
+      document.getElementById("wResetLabel").textContent = state.stats.wResets;
+      document.getElementById("daggerNum").textContent = state.daggers.length;
     }
 
-    let lastTime = performance.now();
-    function animate(now) {
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
-      lastTime = now;
+    let prev = performance.now();
+    function tick(now) {
+      const dt = Math.min(0.05, (now - prev) / 1000);
+      prev = now;
 
       for (const k of Object.keys(state.cooldowns)) {
         if (state.cooldowns[k] > 0) state.cooldowns[k] = Math.max(0, state.cooldowns[k] - dt);
@@ -820,93 +836,82 @@
         if (state.qTimer <= 0) state.qEmpowered = false;
       }
       if (state.dummySnare > 0) state.dummySnare = Math.max(0, state.dummySnare - dt);
-      if (state.dummySlow > 0) state.dummySlow = Math.max(0, state.dummySlow - dt);
 
-      if (state.dummyHitFlash > 0) {
-        state.dummyHitFlash = Math.max(0, state.dummyHitFlash - dt);
-        dummyBody.material.emissive.set("#f43f5e");
-        dummyBody.material.emissiveIntensity = 0.65;
+      if (state.dummyFlash > 0) {
+        state.dummyFlash = Math.max(0, state.dummyFlash - dt);
+        dTorso.material.emissive.set("#f43f5e");
+        dTorso.material.emissiveIntensity = 0.7;
       } else {
-        dummyBody.material.emissiveIntensity = state.dummySnare > 0 ? 0.35 : 0;
+        dTorso.material.emissiveIntensity = state.dummySnare > 0 ? 0.35 : 0;
       }
 
-      bodyMesh.material.color.set(state.qEmpowered ? "#fbbf24" : "#f43f5e");
+      pCoat.material.color.set(state.qEmpowered ? "#f59e0b" : "#e11d48");
 
-      // 비약(W) 돌진 처리
       if (state.dash) {
         state.dash.elapsed += dt;
         const t = Math.min(1, state.dash.elapsed / state.dash.duration);
-        playerGroup.position.lerpVectors(state.dash.start, state.dash.end, t);
-        checkDaggerPickup(1.85);
+        player.position.lerpVectors(state.dash.start, state.dash.end, t);
+        pickupNearbyDaggers(1.85);
 
         if (!state.dash.hitDummy) {
-          const d = Math.hypot(
-            dummyGroup.position.x - playerGroup.position.x,
-            dummyGroup.position.z - playerGroup.position.z
-          );
-          if (d <= 2.0) {
+          const d = Math.hypot(dummy.position.x - player.position.x, dummy.position.z - player.position.z);
+          if (d <= 1.95) {
             state.dash.hitDummy = true;
-            damageDummy(145, "비약(W) 적중");
-            addPassiveStack(false);
+            applyDamage(145, "비약(W) 적중");
+            gainPassive(false);
           }
         }
         if (t >= 1) {
           state.dash = null;
-          checkDaggerPickup(1.85);
+          pickupNearbyDaggers(1.85);
         }
-      } else if (state.moveTarget) {
-        const dx = state.moveTarget.x - playerGroup.position.x;
-        const dz = state.moveTarget.z - playerGroup.position.z;
+      } else if (state.moveDest) {
+        const dx = state.moveDest.x - player.position.x;
+        const dz = state.moveDest.z - player.position.z;
         const dist = Math.hypot(dx, dz);
         if (dist > 0.12) {
-          const speed = 9.2;
-          const step = Math.min(dist, speed * dt);
-          playerGroup.position.x += (dx / dist) * step;
-          playerGroup.position.z += (dz / dist) * step;
-          playerGroup.rotation.y = Math.atan2(dx, dz);
-          checkDaggerPickup(1.55);
+          const step = Math.min(dist, 9.5 * dt);
+          player.position.x += (dx / dist) * step;
+          player.position.z += (dz / dist) * step;
+          player.rotation.y = Math.atan2(dx, dz);
+          pickupNearbyDaggers(1.55);
         } else {
-          state.moveTarget = null;
-          moveMarker.visible = false;
+          state.moveDest = null;
+          moveRing.visible = false;
         }
       }
 
-      // 단검 회전 및 수명
       for (let i = state.daggers.length - 1; i >= 0; i--) {
         const dg = state.daggers[i];
         dg.life -= dt;
-        dg.mesh.rotation.y += 3.2 * dt;
+        dg.group.rotation.y += 3.0 * dt;
         if (dg.life <= 0) {
-          scene.remove(dg.mesh);
+          scene.remove(dg.group);
           state.daggers.splice(i, 1);
         }
       }
 
-      // 투사체 이동 및 적중
       for (let i = state.projectiles.length - 1; i >= 0; i--) {
         const pr = state.projectiles[i];
         pr.life -= dt;
         pr.mesh.position.addScaledVector(pr.vel, dt);
 
-        if (!pr.hitDummy) {
-          const d = Math.hypot(
-            dummyGroup.position.x - pr.mesh.position.x,
-            dummyGroup.position.z - pr.mesh.position.z
-          );
-          if (d <= 1.45) {
-            pr.hitDummy = true;
+        if (!pr.hit) {
+          const dist = Math.hypot(dummy.position.x - pr.mesh.position.x, dummy.position.z - pr.mesh.position.z);
+          if (dist <= 1.45) {
+            pr.hit = true;
             if (pr.kind === "E") {
-              state.dummySlow = 1.6;
-              damageDummy(pr.dmg, "협상(E) 적중");
-              addPassiveStack(false);
+              applyDamage(pr.dmg, "협상(E) 적중");
+              gainPassive(false);
+              // 협상 적중 시 상대 뒤쪽에 단검 생성
               const nDir = pr.vel.clone().setY(0).normalize();
-              spawnDagger(
-                dummyGroup.position.x + nDir.x * 2.2,
-                dummyGroup.position.z + nDir.z * 2.2,
+              dropDagger(
+                dummy.position.x + nDir.x * 2.2,
+                dummy.position.z + nDir.z * 2.2,
                 "협상(E)"
               );
             } else {
-              damageDummy(pr.dmg, "단검 투척");
+              applyDamage(pr.dmg, "단검 투척");
             }
           }
         }
@@ -917,41 +922,39 @@
         }
       }
 
-      // 참격 이펙트
-      for (let i = state.effects.length - 1; i >= 0; i--) {
-        const ef = state.effects[i];
+      for (let i = state.fx.length - 1; i >= 0; i--) {
+        const ef = state.fx[i];
         ef.life -= dt;
         ef.mat.opacity = Math.max(0, (ef.life / ef.maxLife) * 0.85);
         if (ef.life <= 0) {
           scene.remove(ef.mesh);
           ef.mesh.geometry.dispose();
           ef.mat.dispose();
-          state.effects.splice(i, 1);
+          state.fx.splice(i, 1);
         }
       }
 
-      // 카메라가 쇼이치를 부드럽게 추적
-      const desiredCam = playerGroup.position.clone().add(camOffset);
-      camera.position.lerp(desiredCam, 1 - Math.exp(-8 * dt));
-      camera.lookAt(playerGroup.position.x, 0, playerGroup.position.z);
+      const camGoal = player.position.clone().add(camOffset);
+      camera.position.lerp(camGoal, 1 - Math.exp(-8.5 * dt));
+      camera.lookAt(player.position.x, 0, player.position.z);
 
-      syncUI();
+      refreshHUD();
       renderer.render(scene, camera);
-      requestAnimationFrame(animate);
+      requestAnimationFrame(tick);
     }
 
     window.addEventListener("resize", () => {
       const asp = window.innerWidth / window.innerHeight;
-      camera.left = (-frustumSize * asp) / 2;
-      camera.right = (frustumSize * asp) / 2;
-      camera.top = frustumSize / 2;
-      camera.bottom = -frustumSize / 2;
+      camera.left = (-viewSize * asp) / 2;
+      camera.right = (viewSize * asp) / 2;
+      camera.top = viewSize / 2;
+      camera.bottom = -viewSize / 2;
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
-    resetField();
-    requestAnimationFrame(animate);
+    resetArena();
+    requestAnimationFrame(tick);
   </script>
 </body>
 </html>
